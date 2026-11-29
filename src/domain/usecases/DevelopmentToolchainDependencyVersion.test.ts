@@ -34,7 +34,7 @@ describe('DevelopmentToolchainDependencyVersion', () => {
         packageName: string;
         minimumVersion: string;
       }> = [
-        { packageName: '@babel/core', minimumVersion: '8.0.7' },
+        { packageName: '@babel/core', minimumVersion: '8.1.3' },
         { packageName: '@babel/eslint-parser', minimumVersion: '8.0.7' },
         { packageName: '@babel/preset-typescript', minimumVersion: '8.0.7' },
         { packageName: '@swc/core', minimumVersion: '1.16.18' },
