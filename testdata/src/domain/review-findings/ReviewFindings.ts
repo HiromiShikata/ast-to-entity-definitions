@@ -18,4 +18,9 @@ export type ReviewFindings = {
   recordValues: Record<string, number>;
   userId: ReviewFindingsUser['id'];
   userIdArray: ReviewFindingsUser['id'][];
+  nullableUserIdArray: ReviewFindingsUser['id'][] | null;
+  nullFirstUserIdArray: null | ReviewFindingsUser['id'][];
+  optionalUserIdArray?: ReviewFindingsUser['id'][];
+  genericUserIdArray: Array<ReviewFindingsUser['id']>;
+  nullableUserId: ReviewFindingsUser['id'] | null;
 };

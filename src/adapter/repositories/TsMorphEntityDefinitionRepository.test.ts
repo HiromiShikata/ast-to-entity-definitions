@@ -38,6 +38,7 @@ describe('TsMorphEntityDefinitionRepository', () => {
               propertyType: 'Id',
             },
             {
+              isArray: false,
               isNullable: false,
               isReference: true,
               isUnique: false,
@@ -192,6 +193,7 @@ describe('TsMorphEntityDefinitionRepository', () => {
               propertyType: 'Date',
             },
             {
+              isArray: false,
               isNullable: true,
               isReference: true,
               isUnique: false,
@@ -209,6 +211,7 @@ describe('TsMorphEntityDefinitionRepository', () => {
               propertyType: 'Id',
             },
             {
+              isArray: false,
               isNullable: false,
               isReference: true,
               isUnique: true,
@@ -352,6 +355,7 @@ describe('TsMorphEntityDefinitionRepository', () => {
               propertyType: 'Id',
             },
             {
+              isArray: false,
               isNullable: false,
               isReference: true,
               isUnique: false,
@@ -359,6 +363,7 @@ describe('TsMorphEntityDefinitionRepository', () => {
               targetEntityDefinitionName: 'User',
             },
             {
+              isArray: false,
               isNullable: false,
               isReference: true,
               isUnique: false,
@@ -554,6 +559,7 @@ describe('TsMorphEntityDefinitionRepository', () => {
             propertyType: 'string',
           },
           {
+            isArray: false,
             isNullable: false,
             isReference: true,
             isUnique: false,
@@ -639,7 +645,7 @@ describe('TsMorphEntityDefinitionRepository', () => {
       );
     });
 
-    it('keeps indexed-access arrays as typedStruct until consumers support reference arrays', async () => {
+    it('recognizes indexed-access reference arrays and nullable references', async () => {
       const path = './testdata/src/domain/review-findings/ReviewFindings.ts';
       const result = await repository.find([path]);
       const entity = result.find(
@@ -649,13 +655,60 @@ describe('TsMorphEntityDefinitionRepository', () => {
       expect(entity?.properties).toEqual(
         expect.arrayContaining([
           {
+            isArray: false,
+            isNullable: false,
+            isReference: true,
+            isUnique: false,
+            name: 'userId',
+            targetEntityDefinitionName: 'ReviewFindingsUser',
+          },
+          {
             isArray: true,
             isNullable: false,
-            isReference: false,
+            isReference: true,
             isUnique: false,
             name: 'userIdArray',
-            propertyType: 'typedStruct',
-            structTypeName: "ReviewFindingsUser['id'][]",
+            targetEntityDefinitionName: 'ReviewFindingsUser',
+          },
+          {
+            isArray: true,
+            isNullable: true,
+            isReference: true,
+            isUnique: false,
+            name: 'nullableUserIdArray',
+            targetEntityDefinitionName: 'ReviewFindingsUser',
+          },
+          {
+            isArray: true,
+            isNullable: true,
+            isReference: true,
+            isUnique: false,
+            name: 'nullFirstUserIdArray',
+            targetEntityDefinitionName: 'ReviewFindingsUser',
+          },
+          {
+            isArray: true,
+            isNullable: true,
+            isReference: true,
+            isUnique: false,
+            name: 'optionalUserIdArray',
+            targetEntityDefinitionName: 'ReviewFindingsUser',
+          },
+          {
+            isArray: true,
+            isNullable: false,
+            isReference: true,
+            isUnique: false,
+            name: 'genericUserIdArray',
+            targetEntityDefinitionName: 'ReviewFindingsUser',
+          },
+          {
+            isArray: false,
+            isNullable: true,
+            isReference: true,
+            isUnique: false,
+            name: 'nullableUserId',
+            targetEntityDefinitionName: 'ReviewFindingsUser',
           },
         ]),
       );
