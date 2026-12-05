@@ -639,7 +639,7 @@ describe('TsMorphEntityDefinitionRepository', () => {
       );
     });
 
-    it('recognizes indexed-access references inside arrays', async () => {
+    it('keeps indexed-access arrays as typedStruct until consumers support reference arrays', async () => {
       const path = './testdata/src/domain/review-findings/ReviewFindings.ts';
       const result = await repository.find([path]);
       const entity = result.find(
@@ -651,10 +651,11 @@ describe('TsMorphEntityDefinitionRepository', () => {
           {
             isArray: true,
             isNullable: false,
-            isReference: true,
+            isReference: false,
             isUnique: false,
             name: 'userIdArray',
-            targetEntityDefinitionName: 'ReviewFindingsUser',
+            propertyType: 'typedStruct',
+            structTypeName: "ReviewFindingsUser['id'][]",
           },
         ]),
       );
