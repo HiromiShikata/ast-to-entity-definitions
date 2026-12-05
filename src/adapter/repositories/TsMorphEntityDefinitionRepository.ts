@@ -70,17 +70,30 @@ export class TsMorphEntityDefinitionRepository implements EntityDefinitionReposi
             const isNullable = this.isNullable(typeDecl);
             const isArray = typeDecl.isArray;
 
-            const referenceTypeDeclaration =
-              this.findReferenceTypeDeclaration(typeDecl);
-            if (referenceTypeDeclaration?.indexedAccess) {
+            if (
+              typeDecl.indexedAccess &&
+              this.isReferencePropertyByTypeDeclaration(typeDecl)
+            ) {
               return {
                 isReference: true,
                 name: propertyName,
                 targetEntityDefinitionName:
-                  referenceTypeDeclaration.indexedAccess.object.typeText,
+                  typeDecl.indexedAccess.object.typeText,
                 isUnique,
                 isNullable,
-                ...(isArray ? { isArray: true } : {}),
+              };
+            }
+            const unionedId = typeDecl.union?.find((t) =>
+              this.isReferencePropertyByTypeDeclaration(t),
+            );
+            if (unionedId?.indexedAccess) {
+              return {
+                isReference: true,
+                name: propertyName,
+                targetEntityDefinitionName:
+                  unionedId.indexedAccess.object.typeText,
+                isUnique,
+                isNullable,
               };
             }
 
@@ -676,23 +689,6 @@ export class TsMorphEntityDefinitionRepository implements EntityDefinitionReposi
   isReferencePropertyByTypeDeclaration = (
     typeDecl: Omit<PropertyTypeDeclaration, 'hasQuestionMark'>,
   ): boolean => {
-    return this.findReferenceTypeDeclaration(typeDecl) !== null;
-  };
-
-  private findReferenceTypeDeclaration = (
-    typeDecl: Omit<PropertyTypeDeclaration, 'hasQuestionMark'>,
-  ): Omit<PropertyTypeDeclaration, 'hasQuestionMark'> | null => {
-    if (typeDecl.indexedAccess?.index.typeText.replace(/['"]/g, '') === 'id') {
-      return typeDecl;
-    }
-    const arrayReference = typeDecl.arrayElement
-      ? this.findReferenceTypeDeclaration(typeDecl.arrayElement)
-      : null;
-    if (arrayReference) return arrayReference;
-    for (const unionType of typeDecl.union ?? []) {
-      const unionReference = this.findReferenceTypeDeclaration(unionType);
-      if (unionReference) return unionReference;
-    }
-    return null;
+    return typeDecl.indexedAccess?.index.typeText.replace(/['"]/g, '') === 'id';
   };
 }
