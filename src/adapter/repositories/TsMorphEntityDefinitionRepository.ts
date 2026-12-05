@@ -70,30 +70,17 @@ export class TsMorphEntityDefinitionRepository implements EntityDefinitionReposi
             const isNullable = this.isNullable(typeDecl);
             const isArray = typeDecl.isArray;
 
-            if (
-              typeDecl.indexedAccess &&
-              this.isReferencePropertyByTypeDeclaration(typeDecl)
-            ) {
+            const referenceTypeDeclaration =
+              this.findReferenceTypeDeclaration(typeDecl);
+            if (referenceTypeDeclaration?.indexedAccess) {
               return {
                 isReference: true,
                 name: propertyName,
                 targetEntityDefinitionName:
-                  typeDecl.indexedAccess.object.typeText,
+                  referenceTypeDeclaration.indexedAccess.object.typeText,
                 isUnique,
                 isNullable,
-              };
-            }
-            const unionedId = typeDecl.union?.find((t) =>
-              this.isReferencePropertyByTypeDeclaration(t),
-            );
-            if (unionedId?.indexedAccess) {
-              return {
-                isReference: true,
-                name: propertyName,
-                targetEntityDefinitionName:
-                  unionedId.indexedAccess.object.typeText,
-                isUnique,
-                isNullable,
+                ...(isArray ? { isArray: true } : {}),
               };
             }
 
@@ -290,9 +277,11 @@ export class TsMorphEntityDefinitionRepository implements EntityDefinitionReposi
     );
 
     const targetTypeDeclaration =
-      genericTypeNode?.typeArgumentNode ??
-      indexedAccessTypeNode?.objectTypeNode ??
-      typeDeclarationNode;
+      genericTypeNode?.typeNameText === 'Record'
+        ? typeDeclarationNode
+        : (genericTypeNode?.typeArgumentNode ??
+          indexedAccessTypeNode?.objectTypeNode ??
+          typeDeclarationNode);
 
     const annotationText = genericTypeNode?.typeNameText ?? null;
 
@@ -311,7 +300,11 @@ export class TsMorphEntityDefinitionRepository implements EntityDefinitionReposi
       ? this.getPropertyTypeDeclarationRecursively(
           targetTypeDeclaration.getElementTypeNode(),
         )
-      : null;
+      : genericTypeNode?.typeNameText === 'Array'
+        ? this.getPropertyTypeDeclarationRecursively(
+            genericTypeNode.typeArgumentNode,
+          )
+        : null;
 
     const union: PropertyTypeDeclaration['union'] = excludeNull(
       targetTypeDeclaration.isKind(SyntaxKind.UnionType)
@@ -415,14 +408,15 @@ export class TsMorphEntityDefinitionRepository implements EntityDefinitionReposi
   decideTypeForPrimitive = (
     propertyTypeDeclaration: Omit<PropertyTypeDeclaration, 'hasQuestionMark'>,
   ): EntityPropertyDefinitionPrimitive['propertyType'] | null => {
+    if (propertyTypeDeclaration.annotationText === 'Record') return null;
     if (
       propertyTypeDeclaration.union &&
       propertyTypeDeclaration.union.length > 0
     ) {
-      const unionTypes = propertyTypeDeclaration.union.map((t) => {
-        return this.decideTypeForPrimitive(t);
-      });
-      const firstType = unionTypes[0];
+      const unionTypes = propertyTypeDeclaration.union.map((t) =>
+        this.decideTypeForPrimitive(t),
+      );
+      const firstType = unionTypes.find((type) => type !== null) ?? null;
       if (!firstType) return null;
       if (unionTypes.filter((t) => t !== null).some((t) => t !== firstType)) {
         throw new Error(
@@ -682,6 +676,23 @@ export class TsMorphEntityDefinitionRepository implements EntityDefinitionReposi
   isReferencePropertyByTypeDeclaration = (
     typeDecl: Omit<PropertyTypeDeclaration, 'hasQuestionMark'>,
   ): boolean => {
-    return typeDecl.indexedAccess?.index.typeText.replace(/['"]/g, '') === 'id';
+    return this.findReferenceTypeDeclaration(typeDecl) !== null;
+  };
+
+  private findReferenceTypeDeclaration = (
+    typeDecl: Omit<PropertyTypeDeclaration, 'hasQuestionMark'>,
+  ): Omit<PropertyTypeDeclaration, 'hasQuestionMark'> | null => {
+    if (typeDecl.indexedAccess?.index.typeText.replace(/['"]/g, '') === 'id') {
+      return typeDecl;
+    }
+    const arrayReference = typeDecl.arrayElement
+      ? this.findReferenceTypeDeclaration(typeDecl.arrayElement)
+      : null;
+    if (arrayReference) return arrayReference;
+    for (const unionType of typeDecl.union ?? []) {
+      const unionReference = this.findReferenceTypeDeclaration(unionType);
+      if (unionReference) return unionReference;
+    }
+    return null;
   };
 }
