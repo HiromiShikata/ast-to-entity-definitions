@@ -524,6 +524,142 @@ describe('TsMorphEntityDefinitionRepository', () => {
         },
       ]);
     });
+
+    it('keeps existing array, nullable, and reference behavior', async () => {
+      const path = './testdata/src/domain/review-findings/ReviewFindings.ts';
+      const result = await repository.find([path]);
+      const entity = result.find(
+        (definition) => definition.name === 'ReviewFindings',
+      );
+
+      expect(entity).toEqual({
+        name: 'ReviewFindings',
+        properties: expect.arrayContaining([
+          {
+            acceptableValues: null,
+            isArray: true,
+            isNullable: false,
+            isReference: false,
+            isUnique: false,
+            name: 'stringArray',
+            propertyType: 'string',
+          },
+          {
+            acceptableValues: null,
+            isArray: false,
+            isNullable: true,
+            isReference: false,
+            isUnique: false,
+            name: 'nullableString',
+            propertyType: 'string',
+          },
+          {
+            isNullable: false,
+            isReference: true,
+            isUnique: false,
+            name: 'userId',
+            targetEntityDefinitionName: 'ReviewFindingsUser',
+          },
+        ]),
+      });
+    });
+
+    it('recognizes generic arrays as arrays of their element types', async () => {
+      const path = './testdata/src/domain/review-findings/ReviewFindings.ts';
+      const result = await repository.find([path]);
+      const entity = result.find(
+        (definition) => definition.name === 'ReviewFindings',
+      );
+
+      expect(entity?.properties).toEqual(
+        expect.arrayContaining([
+          {
+            acceptableValues: null,
+            isArray: true,
+            isNullable: false,
+            isReference: false,
+            isUnique: false,
+            name: 'genericStringArray',
+            propertyType: 'string',
+          },
+          {
+            isArray: true,
+            isNullable: false,
+            isReference: false,
+            isUnique: false,
+            name: 'genericTagArray',
+            propertyType: 'typedStruct',
+            structTypeName: 'ReviewFindingsTag',
+          },
+        ]),
+      );
+    });
+
+    it('treats null-first unions like equivalent string-first unions', async () => {
+      const path = './testdata/src/domain/review-findings/ReviewFindings.ts';
+      const result = await repository.find([path]);
+      const entity = result.find(
+        (definition) => definition.name === 'ReviewFindings',
+      );
+
+      expect(entity?.properties).toEqual(
+        expect.arrayContaining([
+          {
+            acceptableValues: null,
+            isArray: false,
+            isNullable: true,
+            isReference: false,
+            isUnique: false,
+            name: 'nullFirstString',
+            propertyType: 'string',
+          },
+        ]),
+      );
+    });
+
+    it('does not classify Record values from the key type', async () => {
+      const path = './testdata/src/domain/review-findings/ReviewFindings.ts';
+      const result = await repository.find([path]);
+      const entity = result.find(
+        (definition) => definition.name === 'ReviewFindings',
+      );
+
+      expect(entity?.properties).toEqual(
+        expect.arrayContaining([
+          {
+            isArray: false,
+            isNullable: false,
+            isReference: false,
+            isUnique: false,
+            name: 'recordValues',
+            propertyType: 'typedStruct',
+            structTypeName: 'Record<string, number>',
+          },
+        ]),
+      );
+    });
+
+    it('keeps indexed-access arrays as typedStruct until consumers support reference arrays', async () => {
+      const path = './testdata/src/domain/review-findings/ReviewFindings.ts';
+      const result = await repository.find([path]);
+      const entity = result.find(
+        (definition) => definition.name === 'ReviewFindings',
+      );
+
+      expect(entity?.properties).toEqual(
+        expect.arrayContaining([
+          {
+            isArray: true,
+            isNullable: false,
+            isReference: false,
+            isUnique: false,
+            name: 'userIdArray',
+            propertyType: 'typedStruct',
+            structTypeName: "ReviewFindingsUser['id'][]",
+          },
+        ]),
+      );
+    });
   });
 
   describe('isNullable', () => {

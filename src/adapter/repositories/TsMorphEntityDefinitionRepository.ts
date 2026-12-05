@@ -290,9 +290,11 @@ export class TsMorphEntityDefinitionRepository implements EntityDefinitionReposi
     );
 
     const targetTypeDeclaration =
-      genericTypeNode?.typeArgumentNode ??
-      indexedAccessTypeNode?.objectTypeNode ??
-      typeDeclarationNode;
+      genericTypeNode?.typeNameText === 'Record'
+        ? typeDeclarationNode
+        : (genericTypeNode?.typeArgumentNode ??
+          indexedAccessTypeNode?.objectTypeNode ??
+          typeDeclarationNode);
 
     const annotationText = genericTypeNode?.typeNameText ?? null;
 
@@ -311,7 +313,11 @@ export class TsMorphEntityDefinitionRepository implements EntityDefinitionReposi
       ? this.getPropertyTypeDeclarationRecursively(
           targetTypeDeclaration.getElementTypeNode(),
         )
-      : null;
+      : genericTypeNode?.typeNameText === 'Array'
+        ? this.getPropertyTypeDeclarationRecursively(
+            genericTypeNode.typeArgumentNode,
+          )
+        : null;
 
     const union: PropertyTypeDeclaration['union'] = excludeNull(
       targetTypeDeclaration.isKind(SyntaxKind.UnionType)
@@ -415,14 +421,15 @@ export class TsMorphEntityDefinitionRepository implements EntityDefinitionReposi
   decideTypeForPrimitive = (
     propertyTypeDeclaration: Omit<PropertyTypeDeclaration, 'hasQuestionMark'>,
   ): EntityPropertyDefinitionPrimitive['propertyType'] | null => {
+    if (propertyTypeDeclaration.annotationText === 'Record') return null;
     if (
       propertyTypeDeclaration.union &&
       propertyTypeDeclaration.union.length > 0
     ) {
-      const unionTypes = propertyTypeDeclaration.union.map((t) => {
-        return this.decideTypeForPrimitive(t);
-      });
-      const firstType = unionTypes[0];
+      const unionTypes = propertyTypeDeclaration.union.map((t) =>
+        this.decideTypeForPrimitive(t),
+      );
+      const firstType = unionTypes.find((type) => type !== null) ?? null;
       if (!firstType) return null;
       if (unionTypes.filter((t) => t !== null).some((t) => t !== firstType)) {
         throw new Error(
