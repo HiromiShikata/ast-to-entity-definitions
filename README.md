@@ -70,6 +70,8 @@ describe('commander program', () => {
 
 This example creates EntityDefinitions for a `Administrator`, `Group`, `Item`, `User`, `UserAddress`, and `UserGroup` types.
 
+Reference properties include `isArray`, which is `true` for reference arrays and `false` otherwise.
+
 ## Contributing 🔨⌨️
 
 Contributions, issues and feature requests are welcome! Feel free to check [issues page](https://github.com/HiromiShikata/ast-to-entity-definitions/issues).
