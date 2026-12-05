@@ -18,6 +18,7 @@ describe('commander program', () => {
             propertyType: 'Id',
           },
           {
+            isArray: false,
             isNullable: false,
             isReference: true,
             isUnique: false,
@@ -172,6 +173,7 @@ describe('commander program', () => {
             propertyType: 'Date',
           },
           {
+            isArray: false,
             isNullable: true,
             isReference: true,
             isUnique: false,
@@ -189,6 +191,7 @@ describe('commander program', () => {
             propertyType: 'Id',
           },
           {
+            isArray: false,
             isNullable: false,
             isReference: true,
             isUnique: true,
@@ -332,6 +335,7 @@ describe('commander program', () => {
             propertyType: 'Id',
           },
           {
+            isArray: false,
             isNullable: false,
             isReference: true,
             isUnique: false,
@@ -339,6 +343,7 @@ describe('commander program', () => {
             targetEntityDefinitionName: 'User',
           },
           {
+            isArray: false,
             isNullable: false,
             isReference: true,
             isUnique: false,

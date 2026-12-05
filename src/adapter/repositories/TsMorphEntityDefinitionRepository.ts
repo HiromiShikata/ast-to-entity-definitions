@@ -69,31 +69,18 @@ export class TsMorphEntityDefinitionRepository implements EntityDefinitionReposi
             const isUnique = this.isUnique(typeDecl);
             const isNullable = this.isNullable(typeDecl);
             const isArray = typeDecl.isArray;
+            const referenceTypeDeclaration =
+              this.findReferenceTypeDeclaration(typeDecl);
 
-            if (
-              typeDecl.indexedAccess &&
-              this.isReferencePropertyByTypeDeclaration(typeDecl)
-            ) {
+            if (referenceTypeDeclaration) {
               return {
                 isReference: true,
                 name: propertyName,
                 targetEntityDefinitionName:
-                  typeDecl.indexedAccess.object.typeText,
+                  referenceTypeDeclaration.indexedAccess.object.typeText,
                 isUnique,
                 isNullable,
-              };
-            }
-            const unionedId = typeDecl.union?.find((t) =>
-              this.isReferencePropertyByTypeDeclaration(t),
-            );
-            if (unionedId?.indexedAccess) {
-              return {
-                isReference: true,
-                name: propertyName,
-                targetEntityDefinitionName:
-                  unionedId.indexedAccess.object.typeText,
-                isUnique,
-                isNullable,
+                isArray: referenceTypeDeclaration.isArray,
               };
             }
 
@@ -690,5 +677,35 @@ export class TsMorphEntityDefinitionRepository implements EntityDefinitionReposi
     typeDecl: Omit<PropertyTypeDeclaration, 'hasQuestionMark'>,
   ): boolean => {
     return typeDecl.indexedAccess?.index.typeText.replace(/['"]/g, '') === 'id';
+  };
+
+  private findReferenceTypeDeclaration = (
+    typeDecl: Omit<PropertyTypeDeclaration, 'hasQuestionMark'>,
+  ): {
+    indexedAccess: NonNullable<
+      Omit<PropertyTypeDeclaration, 'hasQuestionMark'>['indexedAccess']
+    >;
+    isArray: boolean;
+  } | null => {
+    if (
+      typeDecl.indexedAccess &&
+      this.isReferencePropertyByTypeDeclaration(typeDecl)
+    ) {
+      return {
+        indexedAccess: typeDecl.indexedAccess,
+        isArray: typeDecl.isArray,
+      };
+    }
+    if (typeDecl.arrayElement) {
+      const reference = this.findReferenceTypeDeclaration(
+        typeDecl.arrayElement,
+      );
+      if (reference) return { ...reference, isArray: true };
+    }
+    for (const unionMember of typeDecl.union ?? []) {
+      const reference = this.findReferenceTypeDeclaration(unionMember);
+      if (reference) return reference;
+    }
+    return null;
   };
 }

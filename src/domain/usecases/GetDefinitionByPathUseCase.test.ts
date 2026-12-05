@@ -99,6 +99,7 @@ describe('GetDefinitionByPathUseCase', () => {
               acceptableValues: null,
             },
             {
+              isArray: false,
               name: 'userId',
               targetEntityDefinitionName: 'User',
               isReference: true,
@@ -106,6 +107,7 @@ describe('GetDefinitionByPathUseCase', () => {
               isNullable: false,
             },
             {
+              isArray: false,
               name: 'groupId',
               targetEntityDefinitionName: 'Group',
               isReference: true,
@@ -127,6 +129,7 @@ describe('GetDefinitionByPathUseCase', () => {
               acceptableValues: null,
             },
             {
+              isArray: false,
               name: 'userId',
               targetEntityDefinitionName: 'User',
               isReference: true,
@@ -225,6 +228,7 @@ describe('GetDefinitionByPathUseCase', () => {
               acceptableValues: null,
             },
             {
+              isArray: false,
               name: 'userId',
               targetEntityDefinitionName: 'User',
               isReference: true,
@@ -232,6 +236,7 @@ describe('GetDefinitionByPathUseCase', () => {
               isNullable: false,
             },
             {
+              isArray: false,
               name: 'groupId',
               targetEntityDefinitionName: 'Group',
               isReference: true,
@@ -253,6 +258,7 @@ describe('GetDefinitionByPathUseCase', () => {
               acceptableValues: null,
             },
             {
+              isArray: false,
               name: 'userId',
               targetEntityDefinitionName: `User`,
               isReference: true,
