@@ -759,9 +759,13 @@ describe('TsMorphEntityDefinitionRepository', () => {
           {
             name: 'nullLastArray',
             property: {
-              ...arrayProperty,
+              acceptableValues: null,
+              isArray: false,
               isNullable: true,
+              isReference: false,
+              isUnique: false,
               name: 'nullLastArray',
+              propertyType: 'string',
             },
           },
         ]);
@@ -825,6 +829,62 @@ describe('TsMorphEntityDefinitionRepository', () => {
         rmSync(directoryPath, { recursive: true, force: true });
       }
     });
+
+    it.each([
+      {
+        propertyName: 'stringArrayFirst',
+        propertyType: 'string',
+        typeText: 'string[] | null',
+      },
+      {
+        propertyName: 'objectArrayFirst',
+        propertyType: 'typedStruct',
+        structTypeName: '{ a: string }[] | null',
+        typeText: '{ a: string }[] | null',
+      },
+    ])(
+      'pins origin behavior for array-first nullable union $propertyName',
+      async ({ propertyName, propertyType, structTypeName, typeText }) => {
+        const directoryPath = mkdtempSync(join(tmpdir(), 'entity-definition-'));
+        const filePath = join(directoryPath, 'ArrayFirstNullableEntity.ts');
+        writeFileSync(
+          filePath,
+          `export type ArrayFirstNullableEntity = {
+  ${propertyName}: ${typeText};
+};
+`,
+        );
+
+        try {
+          const [entity] = await repository.find([filePath]);
+          const property = entity.properties[0];
+
+          expect(property).toEqual({
+            ...(propertyType === 'typedStruct'
+              ? {
+                  isArray: false,
+                  isNullable: true,
+                  isReference: false,
+                  isUnique: false,
+                  name: propertyName,
+                  propertyType,
+                  structTypeName,
+                }
+              : {
+                  acceptableValues: null,
+                  isArray: false,
+                  isNullable: true,
+                  isReference: false,
+                  isUnique: false,
+                  name: propertyName,
+                  propertyType,
+                }),
+          });
+        } finally {
+          rmSync(directoryPath, { recursive: true, force: true });
+        }
+      },
+    );
 
     it('keeps scalar shape for unions mixing a scalar with an array, with or without null', async () => {
       const directoryPath = mkdtempSync(join(tmpdir(), 'entity-definition-'));
@@ -891,9 +951,60 @@ describe('TsMorphEntityDefinitionRepository', () => {
           {
             ...nonNullObjectArrayProperty,
             name: 'nullLastObjectArray',
+            isArray: false,
             isNullable: true,
+            structTypeName: '{ a: string }[] | null',
           },
         ]);
+      } finally {
+        rmSync(directoryPath, { recursive: true, force: true });
+      }
+    });
+
+    it('lifts nullable arrays when null is accompanied by undefined', async () => {
+      const directoryPath = mkdtempSync(join(tmpdir(), 'entity-definition-'));
+      const filePath = join(
+        directoryPath,
+        'NullableArrayWithUndefinedEntity.ts',
+      );
+      writeFileSync(
+        filePath,
+        `export type NullableArrayWithUndefinedEntity = {
+  array: string[];
+  nullFirstArray: null | string[] | undefined;
+  nullBeforeUndefinedArray: null | undefined | string[];
+};
+`,
+      );
+
+      try {
+        const [entity] = await repository.find([filePath]);
+        const properties = new Map(
+          entity.properties.map((property) => [property.name, property]),
+        );
+        const arrayProperty = properties.get('array');
+
+        expect(arrayProperty).toBeDefined();
+        expect(arrayProperty).toEqual(
+          expect.objectContaining({
+            isArray: true,
+            propertyType: 'string',
+          }),
+        );
+
+        const expectedProperties = [
+          'nullFirstArray',
+          'nullBeforeUndefinedArray',
+        ].map((name) => ({
+          ...arrayProperty,
+          isNullable: true,
+          name,
+        }));
+
+        expect([
+          properties.get('nullFirstArray'),
+          properties.get('nullBeforeUndefinedArray'),
+        ]).toEqual(expectedProperties);
       } finally {
         rmSync(directoryPath, { recursive: true, force: true });
       }
