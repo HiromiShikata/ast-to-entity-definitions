@@ -792,6 +792,39 @@ describe('TsMorphEntityDefinitionRepository', () => {
         rmSync(directoryPath, { recursive: true, force: true });
       }
     });
+
+    it('preserves scalar shape for non-nullable mixed unions regardless of array position', async () => {
+      const directoryPath = mkdtempSync(join(tmpdir(), 'entity-definition-'));
+      const filePath = join(directoryPath, 'MixedUnionEntity.ts');
+      writeFileSync(
+        filePath,
+        `export type MixedUnionEntity = {
+  mixedArrayFirst: string | string[];
+  mixedArrayLast: string[] | string;
+};
+`,
+      );
+
+      try {
+        const [entity] = await repository.find([filePath]);
+        const properties = new Map(
+          entity.properties.map((property) => [property.name, property]),
+        );
+
+        const expectedProperties = [
+          { name: 'mixedArrayFirst', isArray: false, propertyType: 'string' },
+          { name: 'mixedArrayLast', isArray: false, propertyType: 'string' },
+        ];
+
+        for (const expectedProperty of expectedProperties) {
+          expect(properties.get(expectedProperty.name)).toEqual(
+            expect.objectContaining(expectedProperty),
+          );
+        }
+      } finally {
+        rmSync(directoryPath, { recursive: true, force: true });
+      }
+    });
   });
 
   describe('isNullable', () => {
