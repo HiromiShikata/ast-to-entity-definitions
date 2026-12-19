@@ -332,7 +332,7 @@ export class TsMorphEntityDefinitionRepository implements EntityDefinitionReposi
       annotationText,
       indexedAccess,
       union: union.length > 0 ? union : null,
-      isArray: !!arrayElement,
+      isArray: !!arrayElement || union.some((member) => member.isArray),
       arrayElement,
       node: targetTypeDeclaration,
       typeText,
