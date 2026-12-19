@@ -325,6 +325,11 @@ export class TsMorphEntityDefinitionRepository implements EntityDefinitionReposi
             ]
           : [],
     );
+    const hasNullMember =
+      targetTypeDeclaration.isKind(SyntaxKind.UnionType) &&
+      targetTypeDeclaration.getTypeNodes().some((typeNode) => {
+        return typeNode.getText() === 'null';
+      });
 
     const typeText = targetTypeDeclaration.getText();
 
@@ -332,7 +337,9 @@ export class TsMorphEntityDefinitionRepository implements EntityDefinitionReposi
       annotationText,
       indexedAccess,
       union: union.length > 0 ? union : null,
-      isArray: !!arrayElement || union.some((member) => member.isArray),
+      isArray:
+        !!arrayElement ||
+        (hasNullMember && union.some((member) => member.isArray)),
       arrayElement,
       node: targetTypeDeclaration,
       typeText,
