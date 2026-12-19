@@ -825,6 +825,79 @@ describe('TsMorphEntityDefinitionRepository', () => {
         rmSync(directoryPath, { recursive: true, force: true });
       }
     });
+
+    it('keeps scalar shape for unions mixing a scalar with an array, with or without null', async () => {
+      const directoryPath = mkdtempSync(join(tmpdir(), 'entity-definition-'));
+      const filePath = join(directoryPath, 'NullableMixedUnionEntity.ts');
+      writeFileSync(
+        filePath,
+        `export type NullableMixedUnionEntity = {
+  nullFirstMixed: string | string[] | null;
+  nullLastMixed: null | string[] | string;
+};
+`,
+      );
+
+      try {
+        const [entity] = await repository.find([filePath]);
+        const properties = new Map(
+          entity.properties.map((property) => [property.name, property]),
+        );
+        const expectedProperties = [
+          { name: 'nullFirstMixed', isArray: false, propertyType: 'string' },
+          { name: 'nullLastMixed', isArray: false, propertyType: 'string' },
+        ];
+
+        for (const expectedProperty of expectedProperties) {
+          expect(properties.get(expectedProperty.name)).toEqual(
+            expect.objectContaining(expectedProperty),
+          );
+        }
+      } finally {
+        rmSync(directoryPath, { recursive: true, force: true });
+      }
+    });
+
+    it('lifts nullable object arrays without changing their property definition', async () => {
+      const directoryPath = mkdtempSync(join(tmpdir(), 'entity-definition-'));
+      const filePath = join(directoryPath, 'NullableObjectArrayEntity.ts');
+      writeFileSync(
+        filePath,
+        `export type NullableObjectArrayEntity = {
+  nonNullObjectArray: { a: string }[];
+  nullFirstObjectArray: null | { a: string }[];
+  nullLastObjectArray: { a: string }[] | null;
+};
+`,
+      );
+
+      try {
+        const [entity] = await repository.find([filePath]);
+        const properties = new Map(
+          entity.properties.map((property) => [property.name, property]),
+        );
+        const nonNullObjectArrayProperty = properties.get('nonNullObjectArray');
+
+        expect(nonNullObjectArrayProperty).toBeDefined();
+        expect([
+          properties.get('nullFirstObjectArray'),
+          properties.get('nullLastObjectArray'),
+        ]).toEqual([
+          {
+            ...nonNullObjectArrayProperty,
+            name: 'nullFirstObjectArray',
+            isNullable: true,
+          },
+          {
+            ...nonNullObjectArrayProperty,
+            name: 'nullLastObjectArray',
+            isNullable: true,
+          },
+        ]);
+      } finally {
+        rmSync(directoryPath, { recursive: true, force: true });
+      }
+    });
   });
 
   describe('isNullable', () => {
