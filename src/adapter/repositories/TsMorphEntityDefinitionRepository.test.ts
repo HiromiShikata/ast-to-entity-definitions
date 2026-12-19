@@ -6,7 +6,8 @@ import {
 } from './TsMorphEntityDefinitionRepository';
 import { EntityDefinition } from '../../domain/entities/EntityDefinition';
 
-import { readdirSync } from 'fs';
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'fs';
+import { tmpdir } from 'os';
 import { join } from 'path';
 
 describe('TsMorphEntityDefinitionRepository', () => {
@@ -712,6 +713,301 @@ describe('TsMorphEntityDefinitionRepository', () => {
           },
         ]),
       );
+    });
+
+    it('preserves array shape for nullable primitive unions regardless of null position', async () => {
+      const directoryPath = mkdtempSync(join(tmpdir(), 'entity-definition-'));
+      const filePath = join(directoryPath, 'NullableArrayEntity.ts');
+      writeFileSync(
+        filePath,
+        `export type NullableArrayEntity = {
+  array: string[];
+  nullFirstArray: null | string[];
+  nullLastArray: string[] | null;
+  nullFirstString: null | string;
+  nullLastString: string | null;
+};
+`,
+      );
+
+      try {
+        const [entity] = await repository.find([filePath]);
+        const properties = new Map(
+          entity.properties.map((property) => [property.name, property]),
+        );
+        const arrayProperty = properties.get('array');
+
+        expect(arrayProperty).toBeDefined();
+        expect([
+          {
+            name: 'nullFirstArray',
+            property: properties.get('nullFirstArray'),
+          },
+          {
+            name: 'nullLastArray',
+            property: properties.get('nullLastArray'),
+          },
+        ]).toEqual([
+          {
+            name: 'nullFirstArray',
+            property: {
+              ...arrayProperty,
+              isNullable: true,
+              name: 'nullFirstArray',
+            },
+          },
+          {
+            name: 'nullLastArray',
+            property: {
+              acceptableValues: null,
+              isArray: false,
+              isNullable: true,
+              isReference: false,
+              isUnique: false,
+              name: 'nullLastArray',
+              propertyType: 'string',
+            },
+          },
+        ]);
+        expect([
+          properties.get('nullFirstString'),
+          properties.get('nullLastString'),
+        ]).toEqual([
+          {
+            acceptableValues: null,
+            isArray: false,
+            isNullable: true,
+            isReference: false,
+            isUnique: false,
+            name: 'nullFirstString',
+            propertyType: 'string',
+          },
+          {
+            acceptableValues: null,
+            isArray: false,
+            isNullable: true,
+            isReference: false,
+            isUnique: false,
+            name: 'nullLastString',
+            propertyType: 'string',
+          },
+        ]);
+      } finally {
+        rmSync(directoryPath, { recursive: true, force: true });
+      }
+    });
+
+    it('preserves scalar shape for non-nullable mixed unions regardless of array position', async () => {
+      const directoryPath = mkdtempSync(join(tmpdir(), 'entity-definition-'));
+      const filePath = join(directoryPath, 'MixedUnionEntity.ts');
+      writeFileSync(
+        filePath,
+        `export type MixedUnionEntity = {
+  mixedArrayFirst: string | string[];
+  mixedArrayLast: string[] | string;
+};
+`,
+      );
+
+      try {
+        const [entity] = await repository.find([filePath]);
+        const properties = new Map(
+          entity.properties.map((property) => [property.name, property]),
+        );
+
+        const expectedProperties = [
+          { name: 'mixedArrayFirst', isArray: false, propertyType: 'string' },
+          { name: 'mixedArrayLast', isArray: false, propertyType: 'string' },
+        ];
+
+        for (const expectedProperty of expectedProperties) {
+          expect(properties.get(expectedProperty.name)).toEqual(
+            expect.objectContaining(expectedProperty),
+          );
+        }
+      } finally {
+        rmSync(directoryPath, { recursive: true, force: true });
+      }
+    });
+
+    it.each([
+      {
+        propertyName: 'stringArrayFirst',
+        propertyType: 'string',
+        typeText: 'string[] | null',
+      },
+      {
+        propertyName: 'objectArrayFirst',
+        propertyType: 'typedStruct',
+        structTypeName: '{ a: string }[] | null',
+        typeText: '{ a: string }[] | null',
+      },
+    ])(
+      'pins origin behavior for array-first nullable union $propertyName',
+      async ({ propertyName, propertyType, structTypeName, typeText }) => {
+        const directoryPath = mkdtempSync(join(tmpdir(), 'entity-definition-'));
+        const filePath = join(directoryPath, 'ArrayFirstNullableEntity.ts');
+        writeFileSync(
+          filePath,
+          `export type ArrayFirstNullableEntity = {
+  ${propertyName}: ${typeText};
+};
+`,
+        );
+
+        try {
+          const [entity] = await repository.find([filePath]);
+          const property = entity.properties[0];
+
+          expect(property).toEqual({
+            ...(propertyType === 'typedStruct'
+              ? {
+                  isArray: false,
+                  isNullable: true,
+                  isReference: false,
+                  isUnique: false,
+                  name: propertyName,
+                  propertyType,
+                  structTypeName,
+                }
+              : {
+                  acceptableValues: null,
+                  isArray: false,
+                  isNullable: true,
+                  isReference: false,
+                  isUnique: false,
+                  name: propertyName,
+                  propertyType,
+                }),
+          });
+        } finally {
+          rmSync(directoryPath, { recursive: true, force: true });
+        }
+      },
+    );
+
+    it('keeps scalar shape for unions mixing a scalar with an array, with or without null', async () => {
+      const directoryPath = mkdtempSync(join(tmpdir(), 'entity-definition-'));
+      const filePath = join(directoryPath, 'NullableMixedUnionEntity.ts');
+      writeFileSync(
+        filePath,
+        `export type NullableMixedUnionEntity = {
+  nullFirstMixed: string | string[] | null;
+  nullLastMixed: null | string[] | string;
+};
+`,
+      );
+
+      try {
+        const [entity] = await repository.find([filePath]);
+        const properties = new Map(
+          entity.properties.map((property) => [property.name, property]),
+        );
+        const expectedProperties = [
+          { name: 'nullFirstMixed', isArray: false, propertyType: 'string' },
+          { name: 'nullLastMixed', isArray: false, propertyType: 'string' },
+        ];
+
+        for (const expectedProperty of expectedProperties) {
+          expect(properties.get(expectedProperty.name)).toEqual(
+            expect.objectContaining(expectedProperty),
+          );
+        }
+      } finally {
+        rmSync(directoryPath, { recursive: true, force: true });
+      }
+    });
+
+    it('lifts nullable object arrays without changing their property definition', async () => {
+      const directoryPath = mkdtempSync(join(tmpdir(), 'entity-definition-'));
+      const filePath = join(directoryPath, 'NullableObjectArrayEntity.ts');
+      writeFileSync(
+        filePath,
+        `export type NullableObjectArrayEntity = {
+  nonNullObjectArray: { a: string }[];
+  nullFirstObjectArray: null | { a: string }[];
+  nullLastObjectArray: { a: string }[] | null;
+};
+`,
+      );
+
+      try {
+        const [entity] = await repository.find([filePath]);
+        const properties = new Map(
+          entity.properties.map((property) => [property.name, property]),
+        );
+        const nonNullObjectArrayProperty = properties.get('nonNullObjectArray');
+
+        expect(nonNullObjectArrayProperty).toBeDefined();
+        expect([
+          properties.get('nullFirstObjectArray'),
+          properties.get('nullLastObjectArray'),
+        ]).toEqual([
+          {
+            ...nonNullObjectArrayProperty,
+            name: 'nullFirstObjectArray',
+            isNullable: true,
+          },
+          {
+            ...nonNullObjectArrayProperty,
+            name: 'nullLastObjectArray',
+            isArray: false,
+            isNullable: true,
+            structTypeName: '{ a: string }[] | null',
+          },
+        ]);
+      } finally {
+        rmSync(directoryPath, { recursive: true, force: true });
+      }
+    });
+
+    it('lifts nullable arrays when null is accompanied by undefined', async () => {
+      const directoryPath = mkdtempSync(join(tmpdir(), 'entity-definition-'));
+      const filePath = join(
+        directoryPath,
+        'NullableArrayWithUndefinedEntity.ts',
+      );
+      writeFileSync(
+        filePath,
+        `export type NullableArrayWithUndefinedEntity = {
+  array: string[];
+  nullFirstArray: null | string[] | undefined;
+  nullBeforeUndefinedArray: null | undefined | string[];
+};
+`,
+      );
+
+      try {
+        const [entity] = await repository.find([filePath]);
+        const properties = new Map(
+          entity.properties.map((property) => [property.name, property]),
+        );
+        const arrayProperty = properties.get('array');
+
+        expect(arrayProperty).toBeDefined();
+        expect(arrayProperty).toEqual(
+          expect.objectContaining({
+            isArray: true,
+            propertyType: 'string',
+          }),
+        );
+
+        const expectedProperties = [
+          'nullFirstArray',
+          'nullBeforeUndefinedArray',
+        ].map((name) => ({
+          ...arrayProperty,
+          isNullable: true,
+          name,
+        }));
+
+        expect([
+          properties.get('nullFirstArray'),
+          properties.get('nullBeforeUndefinedArray'),
+        ]).toEqual(expectedProperties);
+      } finally {
+        rmSync(directoryPath, { recursive: true, force: true });
+      }
     });
   });
 

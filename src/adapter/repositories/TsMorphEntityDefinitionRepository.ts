@@ -325,17 +325,33 @@ export class TsMorphEntityDefinitionRepository implements EntityDefinitionReposi
             ]
           : [],
     );
+    const isNullFirstNullableUnion =
+      targetTypeDeclaration.isKind(SyntaxKind.UnionType) &&
+      targetTypeDeclaration.getTypeNodes()[0]?.getText() === 'null';
+    const nullableArrayMember =
+      isNullFirstNullableUnion &&
+      union.filter(
+        (member) =>
+          member.node.getText() !== 'null' &&
+          member.node.getText() !== 'undefined',
+      );
+    const resolvedArrayMember =
+      nullableArrayMember &&
+      nullableArrayMember.length === 1 &&
+      nullableArrayMember[0].isArray
+        ? nullableArrayMember[0]
+        : null;
 
     const typeText = targetTypeDeclaration.getText();
 
     return {
-      annotationText,
-      indexedAccess,
+      annotationText: resolvedArrayMember?.annotationText ?? annotationText,
+      indexedAccess: resolvedArrayMember?.indexedAccess ?? indexedAccess,
       union: union.length > 0 ? union : null,
-      isArray: !!arrayElement,
-      arrayElement,
-      node: targetTypeDeclaration,
-      typeText,
+      isArray: !!arrayElement || !!resolvedArrayMember?.isArray,
+      arrayElement: resolvedArrayMember?.arrayElement ?? arrayElement,
+      node: resolvedArrayMember?.node ?? targetTypeDeclaration,
+      typeText: resolvedArrayMember?.typeText ?? typeText,
     };
   };
 
