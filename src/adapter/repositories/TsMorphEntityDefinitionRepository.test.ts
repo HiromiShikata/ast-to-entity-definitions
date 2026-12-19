@@ -6,7 +6,8 @@ import {
 } from './TsMorphEntityDefinitionRepository';
 import { EntityDefinition } from '../../domain/entities/EntityDefinition';
 
-import { readdirSync } from 'fs';
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'fs';
+import { tmpdir } from 'os';
 import { join } from 'path';
 
 describe('TsMorphEntityDefinitionRepository', () => {
@@ -712,6 +713,84 @@ describe('TsMorphEntityDefinitionRepository', () => {
           },
         ]),
       );
+    });
+
+    it('preserves array shape for nullable primitive unions regardless of null position', async () => {
+      const directoryPath = mkdtempSync(join(tmpdir(), 'entity-definition-'));
+      const filePath = join(directoryPath, 'NullableArrayEntity.ts');
+      writeFileSync(
+        filePath,
+        `export type NullableArrayEntity = {
+  array: string[];
+  nullFirstArray: null | string[];
+  nullLastArray: string[] | null;
+  nullFirstString: null | string;
+  nullLastString: string | null;
+};
+`,
+      );
+
+      try {
+        const [entity] = await repository.find([filePath]);
+        const properties = new Map(
+          entity.properties.map((property) => [property.name, property]),
+        );
+        const arrayProperty = properties.get('array');
+
+        expect(arrayProperty).toBeDefined();
+        expect([
+          {
+            name: 'nullFirstArray',
+            property: properties.get('nullFirstArray'),
+          },
+          {
+            name: 'nullLastArray',
+            property: properties.get('nullLastArray'),
+          },
+        ]).toEqual([
+          {
+            name: 'nullFirstArray',
+            property: {
+              ...arrayProperty,
+              isNullable: true,
+              name: 'nullFirstArray',
+            },
+          },
+          {
+            name: 'nullLastArray',
+            property: {
+              ...arrayProperty,
+              isNullable: true,
+              name: 'nullLastArray',
+            },
+          },
+        ]);
+        expect([
+          properties.get('nullFirstString'),
+          properties.get('nullLastString'),
+        ]).toEqual([
+          {
+            acceptableValues: null,
+            isArray: false,
+            isNullable: true,
+            isReference: false,
+            isUnique: false,
+            name: 'nullFirstString',
+            propertyType: 'string',
+          },
+          {
+            acceptableValues: null,
+            isArray: false,
+            isNullable: true,
+            isReference: false,
+            isUnique: false,
+            name: 'nullLastString',
+            propertyType: 'string',
+          },
+        ]);
+      } finally {
+        rmSync(directoryPath, { recursive: true, force: true });
+      }
     });
   });
 
