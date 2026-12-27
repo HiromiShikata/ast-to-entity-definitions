@@ -183,3 +183,5 @@ bin
 !.env.sample
 *.pem
 *.key
+*.jks
+*.keystore
