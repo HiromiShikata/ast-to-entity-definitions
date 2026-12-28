@@ -71,7 +71,7 @@
   "dependencies": {
     "@types/minimatch": "^6.0.0",
     "commander": "^15.1.0",
-    "minimatch": "^11.0.19",
+    "minimatch": "^11.0.20",
     "rimraf": "^6.1.6",
     "ts-morph": "^28.0.0"
   },
